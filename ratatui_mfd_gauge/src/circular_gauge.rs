@@ -155,15 +155,61 @@ fn points_per_cell(marker: Marker) -> (usize, usize) {
 }
 
 #[derive(Debug)]
+pub struct CircularArc {
+    pub x: f64,
+    pub y: f64,
+    pub radius: f64,
+    // polar coordinate form, i.e. start from x axis anti clockwise
+    pub start_angle_deg: i32,
+    pub stop_angle_deg: i32,
+    pub color: Color,
+}
+
+impl CircularArc {
+    pub const fn new(
+        x: f64,
+        y: f64,
+        radius: f64,
+        start_angle_deg: i32,
+        stop_angle_deg: i32,
+        color: Color,
+    ) -> Self {
+        Self {
+            x,
+            y,
+            radius,
+            start_angle_deg,
+            stop_angle_deg,
+            color,
+        }
+    }
+}
+
+impl Shape for CircularArc {
+    fn draw(&self, painter: &mut Painter<'_, '_>) {
+        for angle in self.start_angle_deg..self.stop_angle_deg {
+            let radians = f64::from(angle).to_radians();
+            let circle_x = self.radius.mul_add(radians.cos(), self.x);
+            let circle_y = self.radius.mul_add(radians.sin(), self.y);
+            if let Some((x, y)) = painter.get_point(circle_x, circle_y) {
+                painter.paint(x, y, self.color);
+            }
+        }
+    }
+}
+
+#[derive(Debug)]
 pub struct CircularGauge<'a> {
     block: Option<Block<'a>>,
     ratio: f64,
     filled: bool,
     direction: Direction,
     start_angle: f64,
+    stop_angle: f64,
     marker: Marker,
     border: bool,
     start_mark: bool,
+    stop_mark: bool,
 }
 
 impl Default for CircularGauge<'_> {
@@ -174,9 +220,11 @@ impl Default for CircularGauge<'_> {
             filled: true,
             direction: Direction::Clockwise,
             start_angle: 0f64,
+            stop_angle: 2.0 * PI,
             marker: Marker::Braille,
             border: true,
             start_mark: true,
+            stop_mark: false,
         }
     }
 }
@@ -216,6 +264,16 @@ impl<'a> CircularGauge<'a> {
         self
     }
 
+    pub fn stop_angle_deg(mut self, angle: f64) -> Self {
+        self.stop_angle = angle.to_radians();
+        self
+    }
+
+    pub fn stop_angle(mut self, angle: f64) -> Self {
+        self.stop_angle = angle;
+        self
+    }
+
     pub fn ratio(mut self, ratio: f64) -> Self {
         self.ratio = ratio;
         self
@@ -231,12 +289,19 @@ impl<'a> CircularGauge<'a> {
         self
     }
 
+    pub fn stop_mark(mut self, stop_mark: bool) -> Self {
+        self.stop_mark = stop_mark;
+        self
+    }
+
     fn draw_border(&self, ctx: &mut Context) {
-        // border color
-        ctx.draw(&Circle {
+        ctx.draw(&CircularArc {
             x: 5.0,
             y: 5.0,
             radius: 4.5,
+            // transform the clock style angle to polar coordinate
+            start_angle_deg: 90 - self.stop_angle.to_degrees() as i32,
+            stop_angle_deg: 90 - self.start_angle.to_degrees() as i32,
             color: Color::Reset,
         });
     }
@@ -253,12 +318,27 @@ impl<'a> CircularGauge<'a> {
         });
     }
 
+    fn draw_stop_mark(&self, ctx: &mut Context) {
+        let offset_x = self.stop_angle.sin() * 4.3;
+        let offset_y = self.stop_angle.cos() * 4.3;
+        ctx.draw(&Line {
+            x1: 5.0,
+            y1: 5.0,
+            x2: 5.0 + offset_x,
+            y2: 5.0 + offset_y,
+            color: Color::Reset,
+        });
+    }
+
     fn draw_common(&self, ctx: &mut Context) {
         if self.border {
             self.draw_border(ctx);
         }
         if self.start_mark {
             self.draw_start_mark(ctx);
+        }
+        if self.stop_mark {
+            self.draw_stop_mark(ctx);
         }
     }
 
