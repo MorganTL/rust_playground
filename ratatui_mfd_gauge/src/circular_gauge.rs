@@ -154,8 +154,6 @@ fn points_per_cell(marker: Marker) -> (usize, usize) {
     }
 }
 
-// TODO(srenblad): implement unfilled
-
 #[derive(Debug)]
 pub struct CircularGauge<'a> {
     block: Option<Block<'a>>,
