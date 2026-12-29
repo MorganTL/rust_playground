@@ -13,7 +13,7 @@
       pkgs = nixpkgs.legacyPackages.${system};
     in
     {
-      formatter.x86_64-linux = treefmt-nix.lib.mkWrapper nixpkgs.legacyPackages.x86_64-linux {
+      formatter.${system} = treefmt-nix.lib.mkWrapper nixpkgs.legacyPackages.x86_64-linux {
         projectRootFile = "flake.nix";
         # see for more options https://flake.parts/options/treefmt-nix
         programs = {
@@ -21,7 +21,15 @@
           rustfmt.enable = true;
         };
       };
-      devShell.x86_64-linux = pkgs.mkShell {
+      packages.${system} = {
+        mfd-gauge = pkgs.rustPlatform.buildRustPackage (finalAttrs: {
+          version = "0.1.0";
+          pname = "ratatui_mfd_gauge";
+          src = ./ratatui_mfd_gauge;
+          cargoHash = "sha256-4KTWWUbFfaS1E0R2ks7r6t7w2M2HBTQ93/QEsdrgzaw=";
+        });
+      };
+      devShell.${system} = pkgs.mkShell {
         name = "rust-playground";
         buildInputs = with pkgs; [
           rustc
